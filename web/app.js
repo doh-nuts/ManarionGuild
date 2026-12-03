@@ -28,11 +28,10 @@ try {
   }
   resources.gathered = 'Fish + Wood + Iron';
   const latest = snapshots.at(-1), names = new Map();
-  let prices = { fish: 0, wood: 0, iron: 0, resources: 0, shards: 0 };
+  let prices = { resources: 0, shards: 0 };
   const resourcesPerDay = guildTotals(snapshots, 'gathered').daily;
   const shardsPerDay = guildTotals(snapshots, '2').daily;
   function renderROI() {
-    for (const [name, price] of Object.entries(prices)) $(`price-${name}`).textContent = formatNumber(price);
     const roi = upgradeROI({ refineryLevel: latest.upgrades?.['8'], accountingLevel: latest.upgrades?.['4'], resourcesPerDay, shardsPerDay, resourcePrice: prices.resources, shardPrice: prices.shards });
     for (const [name, id] of [['refinery', '8'], ['accounting', '4']]) {
       const level = latest.upgrades?.[id];
@@ -46,6 +45,16 @@ try {
     $('accounting-resources').textContent = formatNumber(roi?.accounting.totalResources);
     $('roi-basis').textContent = `Latest rates (${latest.time.replace('T', ' ')}): fish + wood + iron ${formatNumber(resourcesPerDay)} / day; elemental shards ${formatNumber(shardsPerDay)} / day. — means no payback estimate is available at the current prices or rates.`;
   }
+  const priceInputs = ['resources', 'shards'].map(name => $(`price-${name}`));
+  for (const input of priceInputs) input.addEventListener('input', () => {
+    if (!priceInputs.every(field => field.validity.valid && Number.isFinite(field.valueAsNumber))) {
+      $('market-status').textContent = 'Enter a non-negative number for each price. Estimates retain the last valid prices.';
+      return;
+    }
+    prices = { resources: $('price-resources').valueAsNumber, shards: $('price-shards').valueAsNumber };
+    renderROI();
+    $('market-status').textContent = 'Using your custom prices.';
+  });
   $('query-market').onclick = async () => {
     const button = $('query-market');
     button.disabled = true; button.textContent = 'Querying market…';
@@ -53,7 +62,9 @@ try {
     try {
       const response = await fetch('https://api.manarion.com/market', { signal: AbortSignal.timeout(15000), cache: 'no-store' });
       if (!response.ok) throw new Error(`Market returned HTTP ${response.status}.`);
-      prices = marketPrices(await response.json());
+      const market = marketPrices(await response.json());
+      prices = { resources: market.resources, shards: market.shards };
+      for (const name of ['resources', 'shards']) $(`price-${name}`).value = prices[name];
       renderROI();
       $('market-status').textContent = `Market prices updated ${new Date().toLocaleString()}.`;
     } catch (error) {
