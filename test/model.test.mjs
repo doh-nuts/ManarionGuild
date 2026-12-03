@@ -1,7 +1,52 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { series, formatNumber, contributionOptions, guildTotals, upgradeSeries } from '../web/model.js';
+import { series, formatNumber, contributionOptions, guildTotals, upgradeSeries, marketPrices, upgradeROI } from '../web/model.js';
+import { readFile } from 'node:fs/promises';
 const snapshot = (time, value) => ({time, members: value===null ? {} : {a:{contributions:{1:value}}}});
+
+test('market prices average both sides of fish, wood, iron and elemental shards', async () => {
+  const market = JSON.parse(await readFile(new URL('../AI/SampleMarketData.json', import.meta.url), 'utf8'));
+  assert.deepEqual(marketPrices(market), { fish: 44.5, wood: 43.5, iron: 47, resources: 45, shards: 23286.5 });
+  for (const value of [undefined, null, -1, Infinity, '47']) {
+    assert.throws(() => marketPrices({ ...market, Sell: { ...market.Sell, 7: value } }), /fish/);
+  }
+});
+
+test('ROI uses current upgrade levels and daily dust values from the supplied formulas', () => {
+  const roi = upgradeROI({ refineryLevel: 0, accountingLevel: 0, resourcesPerDay: 1000, shardsPerDay: 100, resourcePrice: 10, shardPrice: 20 });
+  assert.equal(roi.refinery.cost, 1e11);
+  assert.ok(Math.abs(roi.refinery.savings - 12000 / 41) < 1e-9);
+  assert.ok(Math.abs(roi.refinery.days - 1e11 * 41 / 12000) < 1e-5);
+  assert.equal(roi.accounting.elementalShards, 4000);
+  assert.equal(roi.accounting.totalResources, 4872000);
+  assert.equal(roi.accounting.cost, 48800000);
+  assert.equal(roi.accounting.savings, 100);
+  assert.equal(roi.accounting.days, 488000);
+});
+
+test('ROI applies the refinery, accounting, and high-level cost modifiers', () => {
+  const roi = upgradeROI({ refineryLevel: 40, accountingLevel: 20000, resourcesPerDay: 201000, shardsPerDay: 100, resourcePrice: 10, shardPrice: 20 });
+  assert.equal(roi.refinery.cost, 821e11);
+  assert.equal(roi.accounting.elementalShards, 500 * (15 * 20000 ** 2 - 9 * 20000 + 4));
+  const base = 2 * 20000 ** 4 - 240 * 20000 ** 3 + 10800 * 20000 ** 2 - 216000 * 20000 + 1620000 + 1000 * (6 * 20000 ** 2 - 5 * 20000 + 4);
+  assert.ok(Math.abs(roi.accounting.totalResources / (3 * 0.5 / 201 * base * 1.4) - 1) < 1e-12);
+  assert.ok(Math.abs(roi.accounting.savings - 10000 / 20100) < 1e-12);
+});
+
+test('zero prices and missing or zero rates never yield fabricated payback', () => {
+  const inputs = { refineryLevel: 579, accountingLevel: 5800, resourcesPerDay: 1000, shardsPerDay: 100 };
+  const initial = upgradeROI(inputs);
+  assert.equal(initial.refinery.savings, 0);
+  assert.equal(initial.accounting.cost, 0);
+  assert.equal(initial.refinery.days, null);
+  assert.equal(initial.accounting.days, null);
+  for (const rate of [null, 0]) {
+    const roi = upgradeROI({ ...inputs, resourcesPerDay: rate, shardsPerDay: rate, resourcePrice: 45, shardPrice: 23286.5 });
+    assert.equal(roi.refinery.days, null);
+    assert.equal(roi.accounting.days, null);
+  }
+  assert.equal(upgradeROI({ ...inputs, accountingLevel: undefined }), null);
+});
 test('upgrade graphs read building levels and guild metrics without inventing missing values',()=>{
   const data=[{level:10,dungeon:20,upgrades:{3:0,6:7,10:1}},{level:11,dungeon:21,upgrades:{3:2,10:2}},{level:12}];
   assert.deepEqual(upgradeSeries(data,'upgrade:3'),[0,2,null]);

@@ -1,6 +1,6 @@
 # Manarion Guild contribution dashboard
 
-A dependency-free static website built from the timestamped JSON records in `data/`. Resource labels come from the Loot IDs in `Manarion API Docs.htm`.
+A dependency-free static website built from the timestamped JSON records in `data/`. Resource labels come from the Loot IDs in `AI/Manarion API Docs.htm`.
 
 ## Run locally
 
@@ -34,6 +34,10 @@ Set **Settings → Pages → Build and deployment → Source** to **GitHub Actio
 Daily collection deploys in its own workflow because commits made using `GITHUB_TOKEN` do not trigger another push workflow. The published artifact contains only the generated website and contribution history, not the repository or API key.
 
 ## Data interpretation
+
+The **Guild upgrades** tab includes next-level ROI for Ethereal Refinery and Magical Accounting, using `AI/BuildingROI.txt`. Prices start at zero on each page load. **Query market prices** fetches `https://api.manarion.com/market` directly from the browser only when pressed; no API key is needed. Each resource and elemental shard price is the average of its buy and sell prices. ResPrice is the average of those fish, wood, and iron prices. Failed requests retain the previous prices and can be retried.
+
+ROI uses the latest recorded upgrade levels and latest valid all-member daily rates for gathered resources and elemental shards, independent of chart filters. Costs and savings are valued in dust; payback is in days. Missing rates or zero savings show no payback estimate. The Accounting cost formula uses its current level, and its malformed reduction expression is interpreted as `(accountingLevel + 101) / (accountingLevel + 100) - 1` (equivalently `1 / (accountingLevel + 100)`).
 
 - Cumulative mode shows lifetime API totals, including contributions made before the first record. Filtering dates does not reset the baseline.
 - Per-day mode divides the difference between consecutive snapshots by elapsed days, including fractional days. With gaps this is an interval average, not reconstructed calendar-day activity. A range's first rate can use the preceding snapshot outside that range.

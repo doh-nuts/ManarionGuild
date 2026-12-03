@@ -9,7 +9,7 @@ for (const file of files) {
     members: Object.fromEntries(Object.entries(guild.Members).map(([id, m]) => [id, { name: m.Name, contributions: m.Contributions || {} }])) });
 }
 if (!snapshots.length) throw new Error('No guild snapshots found');
-const docs = await readFile('Manarion API Docs.htm', 'utf8');
+const docs = await readFile('AI/Manarion API Docs.htm', 'utf8');
 const section = docs.match(/<h3>Loot IDs<\/h3>\s*<pre>([\s\S]*?)<\/pre>/)?.[1];
 if (!section) throw new Error('Loot IDs missing in API reference');
 const resources = Object.fromEntries([...section.matchAll(/([A-Z_]+)\s*=\s*(\d+)/g)].map(([, name, id]) => [id, name.toLowerCase().split('_').map(w => w === 'xp' ? 'XP' : w[0].toUpperCase() + w.slice(1)).join(' ')]));

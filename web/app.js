@@ -1,4 +1,4 @@
-import { series, timestamp, formatNumber, contributionOptions, guildTotals, upgradeSeries } from './model.js';
+import { series, timestamp, formatNumber, contributionOptions, guildTotals, upgradeSeries, marketPrices, upgradeROI } from './model.js';
 const $ = id => document.getElementById(id);
 const colors = ['#74e3bf','#a7a0ff','#efbf70','#6bb9f5','#f48da7','#cfdd80','#c394e8','#74d9e2'];
 const compact = formatNumber;
@@ -28,6 +28,41 @@ try {
   }
   resources.gathered = 'Fish + Wood + Iron';
   const latest = snapshots.at(-1), names = new Map();
+  let prices = { fish: 0, wood: 0, iron: 0, resources: 0, shards: 0 };
+  const resourcesPerDay = guildTotals(snapshots, 'gathered').daily;
+  const shardsPerDay = guildTotals(snapshots, '2').daily;
+  function renderROI() {
+    for (const [name, price] of Object.entries(prices)) $(`price-${name}`).textContent = formatNumber(price);
+    const roi = upgradeROI({ refineryLevel: latest.upgrades?.['8'], accountingLevel: latest.upgrades?.['4'], resourcesPerDay, shardsPerDay, resourcePrice: prices.resources, shardPrice: prices.shards });
+    for (const [name, id] of [['refinery', '8'], ['accounting', '4']]) {
+      const level = latest.upgrades?.[id];
+      $(`${name}-level`).textContent = Number.isInteger(level) ? `Level ${small(level)} → ${small(level + 1)}` : 'Recorded level unavailable';
+      for (const metric of ['cost', 'savings', 'days', 'reduction']) {
+        const value = roi?.[name][metric];
+        $(`${name}-${metric === 'days' ? 'payback' : metric}`).textContent = value == null ? '—' : metric === 'reduction' ? `${new Intl.NumberFormat('en', { maximumSignificantDigits: 4 }).format(value * 100)}%` : metric === 'days' ? small(value) : formatNumber(value);
+      }
+    }
+    $('accounting-shards').textContent = formatNumber(roi?.accounting.elementalShards);
+    $('accounting-resources').textContent = formatNumber(roi?.accounting.totalResources);
+    $('roi-basis').textContent = `Latest rates (${latest.time.replace('T', ' ')}): fish + wood + iron ${formatNumber(resourcesPerDay)} / day; elemental shards ${formatNumber(shardsPerDay)} / day. — means no payback estimate is available at the current prices or rates.`;
+  }
+  $('query-market').onclick = async () => {
+    const button = $('query-market');
+    button.disabled = true; button.textContent = 'Querying market…';
+    $('market-status').textContent = 'Fetching current market prices…';
+    try {
+      const response = await fetch('https://api.manarion.com/market', { signal: AbortSignal.timeout(15000), cache: 'no-store' });
+      if (!response.ok) throw new Error(`Market returned HTTP ${response.status}.`);
+      prices = marketPrices(await response.json());
+      renderROI();
+      $('market-status').textContent = `Market prices updated ${new Date().toLocaleString()}.`;
+    } catch (error) {
+      $('market-status').textContent = `Could not load market prices. ${error.message} Previous prices are retained; try again.`;
+    } finally {
+      button.disabled = false; button.textContent = 'Query market prices';
+    }
+  };
+  renderROI();
   for (const s of snapshots) for (const [id, m] of Object.entries(s.members)) names.set(id, m.name);
   const ids = [...names.keys()].sort((a,b) => names.get(a).localeCompare(names.get(b)));
   const selected = new Set(ids.filter(id => latest.members[id]));
@@ -109,6 +144,7 @@ try {
     const upgrades = tab === 'upgrades';
     $('member-controls').hidden = upgrades; $('upgrade-controls').hidden = !upgrades;
     $('contribution-controls').hidden = upgrades; document.querySelector('.guild-totals').hidden = upgrades;
+    $('upgrade-roi').hidden = !upgrades;
     for (const id of ['contributions', 'upgrades']) {
       const button = $(`tab-${id}`); button.setAttribute('aria-selected', id === tab); button.tabIndex = id === tab ? 0 : -1;
     }

@@ -1,0 +1,20 @@
+
+Etherial Refinery Formulas 
+Refinery Modifier = 1 / (1 + 0.025 * refineryLevel);
+Dust Cost = 1e11 * (0.5 * ((level + 1)^2) - 0.5 * (level + 1) + 1);
+
+Guild Upgrade Costs:
+Elemental Shards = refineryModifier * 1000 * (15 * level^2 - 9 * level + 4)
+Total Resource Cost = 3 * refineryModifier * (1 / (1 + accountingLevel / 100)) * ((2 * level^4 - 240 * level^3 + 10800 * level^2 - 216000 * level + 1620000) + (1000 * (6 * (level^2) - 5 * level + 4))) * max(1, 1 + (level - 18000) / 5000)
+UpgradeDustCost = ShardPrice * ElementalShards + ResPrice * TotalResourceCost
+
+RoI Calculations:
+ResPerDayValue = ResPrice * GuildResPerDay / (1 + accountingLevel / 100)
+ShardPerDayValue = ShardPrice * GuildShardPerDay
+RefineryCostReduction = 1 - nextRefineryModifier / refineryModifier
+RefineryRoI = RefineryDustCost / ((ResPerDayValue + ShardPerDayValue) * RefineryCostReduction)
+
+AccountingCostReduction = (accountingLevel + 101) / (accountingLevel + 100) - 1
+AccountingValue = ResPerDayValue * AccountingCostReduction
+AccountingRoI = UpgradeDustCost / AccountingValue
+
